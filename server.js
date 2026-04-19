@@ -56,19 +56,17 @@ if (
   upload = multer({ storage: cloudStorage });
   console.log("🌥  Using Cloudinary storage");
 } else {
-  // ── Local disk storage (development fallback) ─────────────────────────────
-  const uploadDir = path.join(__dirname, "uploads");
-  if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+  const cloudStorage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "study-material-manager",
+    resource_type: "auto"
+  }
+});
 
-  const diskStorage = multer.diskStorage({
-    destination: uploadDir,
-    filename: (req, file, cb) => {
-      cb(null, Date.now() + path.extname(file.originalname));
-    }
-  });
-  upload = multer({ storage: diskStorage });
-  app.use("/uploads", express.static(uploadDir));
-  console.log("💾  Using local disk storage");
+const upload = multer({ storage: cloudStorage });
+
+console.log("🌥 Using Cloudinary storage ONLY");
 }
 
 // ================= SERVE FRONTEND =================
