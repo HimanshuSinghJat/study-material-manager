@@ -60,7 +60,7 @@ if (
   cloudinary,
   params: {
     folder: "study-material-manager",
-    resource_type: "auto"
+    resource_type: "raw"
   }
 });
 
