@@ -168,38 +168,46 @@
 
   // ── Open folder ──────────────────────────────────────────────────────────────
   function openFolder(folder) {
-    document.getElementById("pageTitle").textContent = "📁 " + folder;
-    document.getElementById("backBtn").style.display = "flex";
-    const container = document.getElementById("content");
-    container.innerHTML = "";
+  document.getElementById("pageTitle").textContent = "📁 " + folder;
+  document.getElementById("backBtn").style.display = "flex";
+  const container = document.getElementById("content");
+  container.innerHTML = "";
 
-    const files = allData.filter(item => item.folder === folder && item.fileUrl && item.fileUrl !== "");
+  const files = allData.filter(item =>
+    item.folder === folder &&
+    typeof item.fileUrl === "string" &&
+    item.fileUrl.startsWith("http")
+  );
 
-    if (files.length === 0) {
-      container.innerHTML = '<div class="empty"><div class="icon">📄</div><p>No files in this folder yet.</p></div>';
-      return;
-    }
-
-files.forEach(file => {
-  const openUrl = file.fileUrl;
-
-  const row = document.createElement("div");
-  row.className = "row";
-  row.innerHTML = `
-    <div class="row-left">
-      <span class="icon">📄</span>
-      <div class="meta">
-        <strong>${escapeHtml(file.title)}</strong>
-        <span class="subject">${escapeHtml(file.subject)}</span>
-      </div>
-    </div>
-    <div class="row-right">
-      <a class="open-btn" href="${openUrl}" target="_blank">Open</a>
-      <a class="download-btn" href="${openUrl}" download>Download</a>
-      <button class="delete-btn" onclick="deleteMaterial('${file._id}','${escapeAttr(folder)}')">Delete</button>
-    </div>`;
-});
+  if (files.length === 0) {
+    container.innerHTML = '<div class="empty"><div class="icon">📄</div><p>No files in this folder yet.</p></div>';
+    return;
   }
+
+  files.forEach(file => {
+    const openUrl = file.fileUrl;
+
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `
+      <div class="row-left">
+        <span class="icon">📄</span>
+        <div class="meta">
+          <strong>${escapeHtml(file.title)}</strong>
+          <span class="subject">${escapeHtml(file.subject)}</span>
+        </div>
+      </div>
+      <div class="row-right">
+        <a class="open-btn" href="${openUrl}" target="_blank">Open</a>
+        <a class="download-btn" href="${openUrl}" download>Download</a>
+        <button class="delete-btn" onclick="deleteMaterial('${file._id}','${escapeAttr(folder)}')">Delete</button>
+      </div>
+    `;
+
+    // ✅ THIS LINE WAS MISSING (CRITICAL FIX)
+    container.appendChild(row);
+  });
+}
 
   // ── Delete single file ───────────────────────────────────────────────────────
   async function deleteMaterial(id, currentFolder) {
