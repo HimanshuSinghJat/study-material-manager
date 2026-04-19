@@ -180,28 +180,25 @@
       return;
     }
 
-    files.forEach(file => {
-      // fileUrl may be a full Cloudinary https:// URL or a relative /uploads/xxx path
-      const isFullUrl = file.fileUrl.startsWith("http");
-      const openUrl   = isFullUrl ? file.fileUrl : `${window.location.origin}${file.fileUrl}`;
+files.forEach(file => {
+  const openUrl = file.fileUrl;
 
-      const row = document.createElement("div");
-      row.className = "row";
-      row.innerHTML = `
-        <div class="row-left">
-          <span class="icon">📄</span>
-          <div class="meta">
-            <strong>${escapeHtml(file.title)}</strong>
-            <span class="subject">${escapeHtml(file.subject)}</span>
-          </div>
-        </div>
-        <div class="row-right">
-          <a class="open-btn"     href="${openUrl}" target="_blank">Open</a>
-          <a class="download-btn" href="${openUrl}" download>Download</a>
-          <button class="delete-btn" onclick="deleteMaterial('${file._id}','${escapeAttr(folder)}')">Delete</button>
-        </div>`;
-      container.appendChild(row);
-    });
+  const row = document.createElement("div");
+  row.className = "row";
+  row.innerHTML = `
+    <div class="row-left">
+      <span class="icon">📄</span>
+      <div class="meta">
+        <strong>${escapeHtml(file.title)}</strong>
+        <span class="subject">${escapeHtml(file.subject)}</span>
+      </div>
+    </div>
+    <div class="row-right">
+      <a class="open-btn" href="${openUrl}" target="_blank">Open</a>
+      <a class="download-btn" href="${openUrl}" download>Download</a>
+      <button class="delete-btn" onclick="deleteMaterial('${file._id}','${escapeAttr(folder)}')">Delete</button>
+    </div>`;
+});
   }
 
   // ── Delete single file ───────────────────────────────────────────────────────
