@@ -49,7 +49,7 @@ if (
     cloudinary,
     params: {
       folder:         "study-material-manager",
-      resource_type:  "auto",   // accepts PDFs, images, etc.
+      resource_type:  "raw",   // accepts PDFs, images, etc.
       allowed_formats: ["pdf", "png", "jpg", "jpeg", "gif", "docx", "pptx", "xlsx", "mp4", "zip"]
     }
   });
