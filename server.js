@@ -36,38 +36,18 @@ cloudinary.config({
 });
 
 // ================= FILE UPLOAD =================
-// Use Cloudinary in production, local disk in dev (if Cloudinary keys missing)
-let upload;
-
-if (
-  process.env.CLOUDINARY_CLOUD_NAME &&
-  process.env.CLOUDINARY_API_KEY &&
-  process.env.CLOUDINARY_API_SECRET
-) {
-  // ── CLOUDINARY storage (Render / production) ──────────────────────────────
-  const cloudStorage = new CloudinaryStorage({
-    cloudinary,
-    params: {
-      folder:         "study-material-manager",
-      resource_type:  "raw",   // accepts PDFs, images, etc.
-      allowed_formats: ["pdf", "png", "jpg", "jpeg", "gif", "docx", "pptx", "xlsx", "mp4", "zip"]
-    }
-  });
-  upload = multer({ storage: cloudStorage });
-  console.log("🌥  Using Cloudinary storage");
-} else {
-  const cloudStorage = new CloudinaryStorage({
+// Force Cloudinary storage for all environments
+const cloudStorage = new CloudinaryStorage({
   cloudinary,
   params: {
-    folder: "study-material-manager",
-    resource_type: "raw"
+    folder:          "study-material-manager",
+    resource_type:   "auto", // Detects PDFs, images, etc. automatically
+    allowed_formats: ["pdf", "png", "jpg", "jpeg", "gif", "docx", "pptx", "xlsx", "mp4", "zip"]
   }
 });
 
 const upload = multer({ storage: cloudStorage });
-
-console.log("🌥 Using Cloudinary storage ONLY");
-}
+console.log("🌥 Using Cloudinary storage (resource_type: auto)");
 
 // ================= SERVE FRONTEND =================
 // Express serves the HTML/CSS/JS files from ./frontend
@@ -172,10 +152,8 @@ app.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
       return res.status(400).json({ message: "Title and subject are required ❌" });
     }
 
-    // Cloudinary returns req.file.path (full URL); local disk returns filename
-    const fileUrl = req.file.path
-      ? req.file.path                             // Cloudinary: full https:// URL
-      : `/uploads/${req.file.filename}`;          // local disk: relative path
+    // Cloudinary always returns req.file.path (full URL)
+    const fileUrl = req.file.path;
 
     await new Material({
       title:   title.trim(),
