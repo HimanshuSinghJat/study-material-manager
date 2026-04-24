@@ -193,10 +193,10 @@ function openFolder(folder) {
       </div>
 
       <div class="row-right">
-        <a class="open-btn" href="${url}" target="_blank" rel="noopener noreferrer">Open</a>
-        <a class="download-btn" href="${url}" download>Download</a>
-        <button class="delete-btn" onclick="deleteMaterial('${file._id}', '${folder}')">Delete</button>
-      </div>
+  <a class="open-btn" href="${url}?fl=inline" target="_blank" rel="noopener noreferrer">Open</a>
+  <a class="download-btn" href="${url}?fl=attachment" download>Download</a>
+  <button class="delete-btn" onclick="deleteMaterial('${file._id}', '${folder}')">Delete</button>
+</div>
     `;
 
     content.appendChild(row);
