@@ -5,7 +5,6 @@ const mongoose   = require("mongoose");
 const cors       = require("cors");
 const multer     = require("multer");
 const path       = require("path");
-const fs         = require("fs");
 const bcrypt     = require("bcrypt");
 const jwt        = require("jsonwebtoken");
 const cloudinary = require("cloudinary").v2;
@@ -16,19 +15,16 @@ const User     = require("./models/User");
 
 const app = express();
 
-// ================= CORS =================
-// In production set FRONTEND_URL env var on Render to your actual domain.
-// Locally it defaults to * so any origin is allowed.
-const allowedOrigin = process.env.FRONTEND_URL || "*";
-
+// ================= CORS (FIXED FOR NETLIFY) =================
 app.use(cors({
-  origin: allowedOrigin === "*" ? "*" : allowedOrigin,
-  credentials: allowedOrigin !== "*"
+  origin: "*",
+  methods: ["GET", "POST", "DELETE"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
 
 app.use(express.json());
 
-// ================= CLOUDINARY CONFIG =================
+// ================= CLOUDINARY =================
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key:    process.env.CLOUDINARY_API_KEY,
@@ -36,14 +32,12 @@ cloudinary.config({
 });
 
 // ================= FILE UPLOAD =================
-// Force Cloudinary storage for all environments
 const cloudStorage = new CloudinaryStorage({
   cloudinary,
   params: async (req, file) => {
 
     let resourceType = "raw";
 
-    // Images should still be images
     if (file.mimetype.startsWith("image/")) {
       resourceType = "image";
     }
@@ -51,18 +45,15 @@ const cloudStorage = new CloudinaryStorage({
     return {
       folder: "study-material-manager",
       resource_type: resourceType,
-      flags: "attachment:false" 
+      flags: "attachment:false"
     };
   }
 });
 
 const upload = multer({ storage: cloudStorage });
-console.log("🌥 Using Cloudinary storage (resource_type: auto)");
+console.log("🌥 Using Cloudinary storage");
 
-// ================= SERVE FRONTEND =================
-// Express serves the HTML/CSS/JS files from ./frontend
-// This means index.html, login.html, signup.html, view.html are all reachable
-// at the same domain as the API → no CORS needed for API calls from frontend.
+// ================= STATIC FRONTEND (OPTIONAL) =================
 app.use(express.static(path.join(__dirname, "frontend")));
 
 // ================= DATABASE =================
@@ -70,49 +61,45 @@ mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log("MongoDB Connected ✅"))
   .catch(err => console.error("MongoDB Error:", err));
 
-// ================= AUTH MIDDLEWARE =================
+// ================= AUTH =================
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers["authorization"];
 
   if (!authHeader) {
-    return res.status(401).json({ message: "Access denied. No token provided ❌" });
+    return res.status(401).json({ message: "Access denied ❌" });
   }
 
-  // Support both "Bearer <token>" and plain "<token>"
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : authHeader;
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : authHeader;
 
   try {
     const verified = jwt.verify(token, process.env.JWT_SECRET);
-
-    // Normalise userId to string (avoids ObjectId comparison bugs)
     req.user = { userId: verified.userId.toString() };
-
     next();
-  } catch (err) {
-    console.error("Token error:", err.message);
-    return res.status(401).json({ message: "Invalid or expired token ❌" });
+  } catch {
+    return res.status(401).json({ message: "Invalid token ❌" });
   }
 };
 
 // ================= ROUTES =================
 
-// Health check (Render pings this to check the service is alive)
+// Health check
 app.get("/health", (req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({ status: "ok" });
 });
 
-// ── GET MATERIALS (user-isolated) ──────────────────────────────────────────
+// GET MATERIALS
 app.get("/materials", verifyToken, async (req, res) => {
   try {
     const materials = await Material.find({ userId: req.user.userId });
     res.json(materials);
-  } catch (err) {
-    console.error("GET /materials error:", err);
+  } catch {
     res.status(500).json({ message: "Error fetching materials ❌" });
   }
 });
 
-// ── CREATE FOLDER ───────────────────────────────────────────────────────────
+// CREATE FOLDER
 app.post("/create-folder", verifyToken, async (req, res) => {
   try {
     const { folder } = req.body;
@@ -121,11 +108,9 @@ app.post("/create-folder", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Folder name required ❌" });
     }
 
-    const folderName = folder.trim();
-
     const exists = await Material.findOne({
-      folder:  folderName,
-      userId:  req.user.userId,
+      folder: folder.trim(),
+      userId: req.user.userId,
       fileUrl: ""
     });
 
@@ -134,22 +119,21 @@ app.post("/create-folder", verifyToken, async (req, res) => {
     }
 
     await new Material({
-      title:   "folder",
+      title: "folder",
       subject: "folder",
-      folder:  folderName,
+      folder: folder.trim(),
       fileUrl: "",
-      userId:  req.user.userId
+      userId: req.user.userId
     }).save();
 
     res.json({ message: "Folder created ✅" });
 
-  } catch (err) {
-    console.error("POST /create-folder error:", err);
+  } catch {
     res.status(500).json({ message: "Error creating folder ❌" });
   }
 });
 
-// ── UPLOAD FILE ─────────────────────────────────────────────────────────────
+// UPLOAD FILE
 app.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
   try {
     if (!req.file) {
@@ -159,104 +143,91 @@ app.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
     const { title, subject, folder } = req.body;
 
     if (!title || !subject) {
-      return res.status(400).json({ message: "Title and subject are required ❌" });
+      return res.status(400).json({ message: "Title and subject required ❌" });
     }
 
-    // Cloudinary always returns req.file.path (full URL)
-    const fileUrl = req.file.path;
-
     await new Material({
-      title:   title.trim(),
+      title: title.trim(),
       subject: subject.trim(),
-      folder:  (folder || "General").trim(),
-      fileUrl,
-      userId:  req.user.userId
+      folder: (folder || "General").trim(),
+      fileUrl: req.file.path,
+      userId: req.user.userId
     }).save();
 
     res.json({ message: "File uploaded successfully ✅" });
 
-  } catch (err) {
-    console.error("POST /upload error:", err);
-    res.status(500).json({ message: "Error uploading file ❌" });
+  } catch {
+    res.status(500).json({ message: "Upload failed ❌" });
   }
 });
 
-// ── DELETE MATERIAL ─────────────────────────────────────────────────────────
+// DELETE MATERIAL
 app.delete("/materials/:id", verifyToken, async (req, res) => {
   try {
     const material = await Material.findById(req.params.id);
 
     if (!material) {
-      return res.status(404).json({ message: "Material not found ❌" });
+      return res.status(404).json({ message: "Not found ❌" });
     }
 
     if (material.userId.toString() !== req.user.userId) {
-      return res.status(403).json({ message: "Not authorized to delete this item ❌" });
+      return res.status(403).json({ message: "Unauthorized ❌" });
     }
 
-    // If file is on Cloudinary, delete it there too
-    if (material.fileUrl && material.fileUrl.includes("cloudinary.com")) {
+    if (material.fileUrl.includes("cloudinary.com")) {
       try {
-        // Extract public_id from the Cloudinary URL
-        const parts   = material.fileUrl.split("/");
-        const file    = parts[parts.length - 1];           // e.g. abc123.pdf
-        const folder  = parts[parts.length - 2];           // e.g. study-material-manager
-        const pubId   = `${folder}/${file.split(".")[0]}`; // folder/name_without_ext
+        const parts = material.fileUrl.split("/");
+        const file  = parts.pop();
+        const folder = parts.pop();
+        const pubId = `${folder}/${file.split(".")[0]}`;
+
         await cloudinary.uploader.destroy(pubId, { resource_type: "raw" });
-      } catch (cdnErr) {
-        // Non-fatal: log but still delete from DB
-        console.warn("Cloudinary delete warning:", cdnErr.message);
-      }
+      } catch {}
     }
 
     await Material.findByIdAndDelete(req.params.id);
+
     res.json({ message: "Deleted successfully ✅" });
 
-  } catch (err) {
-    console.error("DELETE /materials/:id error:", err);
-    res.status(500).json({ message: "Error deleting material ❌" });
+  } catch {
+    res.status(500).json({ message: "Delete failed ❌" });
   }
 });
 
-// ── SIGNUP ──────────────────────────────────────────────────────────────────
+// SIGNUP
 app.post("/signup", async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
     if (!name || !email || !password) {
-      return res.status(400).json({ message: "All fields are required ❌" });
+      return res.status(400).json({ message: "All fields required ❌" });
     }
 
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(409).json({ message: "Email already registered ⚠️" });
+    const exists = await User.findOne({ email });
+    if (exists) {
+      return res.status(409).json({ message: "Email exists ⚠️" });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    await new User({ name, email, password: hashedPassword }).save();
+    const hashed = await bcrypt.hash(password, 10);
+    await new User({ name, email, password: hashed }).save();
 
-    res.json({ message: "User registered successfully ✅" });
+    res.json({ message: "Signup successful ✅" });
 
-  } catch (err) {
-    console.error("POST /signup error:", err);
-    res.status(500).json({ message: "Error registering user ❌" });
+  } catch {
+    res.status(500).json({ message: "Signup error ❌" });
   }
 });
 
-// ── LOGIN ───────────────────────────────────────────────────────────────────
+// LOGIN
 app.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({ message: "Email and password required ❌" });
-    }
-
     const user = await User.findOne({ email });
     if (!user) return res.status(404).json({ message: "User not found ❌" });
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(401).json({ message: "Wrong password ❌" });
+    const match = await bcrypt.compare(password, user.password);
+    if (!match) return res.status(401).json({ message: "Wrong password ❌" });
 
     const token = jwt.sign(
       { userId: user._id.toString() },
@@ -267,24 +238,18 @@ app.post("/login", async (req, res) => {
     res.json({
       message: "Login successful ✅",
       token,
-      name:  user.name,
+      name: user.name,
       email: user.email
     });
 
-  } catch (err) {
-    console.error("POST /login error:", err);
-    res.status(500).json({ message: "Error logging in ❌" });
+  } catch {
+    res.status(500).json({ message: "Login error ❌" });
   }
 });
 
-// ── SPA fallback – serve login.html for any unknown GET route ───────────────
-// (So that refreshing /login.html etc. works when deployed)
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "frontend", "login.html"));
-});
-
-// ================= START SERVER =================
+// ================= START =================
 const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT} 🚀`);
 });
