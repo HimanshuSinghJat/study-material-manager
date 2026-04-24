@@ -39,10 +39,19 @@ cloudinary.config({
 // Force Cloudinary storage for all environments
 const cloudStorage = new CloudinaryStorage({
   cloudinary,
-  params: {
-    folder:          "study-material-manager",
-    resource_type:   "auto", // Detects PDFs, images, etc. automatically
-    allowed_formats: ["pdf", "png", "jpg", "jpeg", "gif", "docx", "pptx", "xlsx", "mp4", "zip"]
+  params: async (req, file) => {
+
+    let resourceType = "raw"; // default for PDFs, docs, etc.
+
+    // If it's an image → store as image
+    if (file.mimetype.startsWith("image/")) {
+      resourceType = "image";
+    }
+
+    return {
+      folder: "study-material-manager",
+      resource_type: resourceType
+    };
   }
 });
 
