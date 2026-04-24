@@ -41,16 +41,17 @@ const cloudStorage = new CloudinaryStorage({
   cloudinary,
   params: async (req, file) => {
 
-    let resourceType = "raw"; // default for PDFs, docs, etc.
+    let resourceType = "raw";
 
-    // If it's an image → store as image
+    // Images should still be images
     if (file.mimetype.startsWith("image/")) {
       resourceType = "image";
     }
 
     return {
       folder: "study-material-manager",
-      resource_type: resourceType
+      resource_type: resourceType,
+      flags: "attachment:false" 
     };
   }
 });
