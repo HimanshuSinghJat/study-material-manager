@@ -209,7 +209,7 @@ async function deleteMaterial(id, folder) {
 
   await fetch(`/materials/${id}`, {
     method: "DELETE",
-    headers: { Authorization: token }
+    headers: { Authorization: "Bearer " + token }
   });
 
   allData = allData.filter(i => i._id !== id);
