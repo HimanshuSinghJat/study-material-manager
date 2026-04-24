@@ -4,8 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login – Study Material Manager</title>
+
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
       font-family: 'Segoe UI', sans-serif;
@@ -27,8 +32,18 @@
       opacity: 0.35;
       pointer-events: none;
     }
-    .blob1 { background: #1abc9c; top: -80px; left: -80px; }
-    .blob2 { background: #3498db; bottom: -80px; right: -80px; }
+
+    .blob1 {
+      background: #1abc9c;
+      top: -80px;
+      left: -80px;
+    }
+
+    .blob2 {
+      background: #3498db;
+      bottom: -80px;
+      right: -80px;
+    }
 
     .card {
       background: rgba(255,255,255,0.97);
@@ -71,8 +86,8 @@
       border-radius: 8px;
       border: 1.5px solid #ddd;
       font-size: 14px;
-      transition: border 0.2s;
       outline: none;
+      transition: border 0.2s;
     }
 
     .field input:focus {
@@ -93,16 +108,28 @@
       transition: opacity 0.2s;
     }
 
-    button[type="submit"]:hover { opacity: 0.88; }
-    button[type="submit"]:disabled { opacity: 0.55; cursor: not-allowed; }
+    button[type="submit"]:hover {
+      opacity: 0.88;
+    }
+
+    button[type="submit"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
 
     #message {
       margin-top: 14px;
       font-size: 13px;
       min-height: 18px;
     }
-    .error  { color: #e74c3c; }
-    .success { color: #27ae60; }
+
+    .error {
+      color: #e74c3c;
+    }
+
+    .success {
+      color: #27ae60;
+    }
 
     .link {
       margin-top: 18px;
@@ -111,9 +138,13 @@
       text-decoration: none;
       font-size: 13px;
     }
-    .link:hover { text-decoration: underline; }
+
+    .link:hover {
+      text-decoration: underline;
+    }
   </style>
 </head>
+
 <body>
 
 <div class="blob blob1"></div>
@@ -125,13 +156,13 @@
 
   <form id="loginForm">
     <div class="field">
-      <label for="email">Email</label>
-      <input type="email" id="email" placeholder="you@example.com" required>
+      <label>Email</label>
+      <input type="email" id="email" required>
     </div>
 
     <div class="field">
-      <label for="password">Password</label>
-      <input type="password" id="password" placeholder="Enter password" required>
+      <label>Password</label>
+      <input type="password" id="password" required>
     </div>
 
     <button type="submit" id="loginBtn">Login</button>
@@ -143,58 +174,63 @@
 </div>
 
 <script>
-  // ── Redirect if already logged in ──────────────────────────────────────────
-  if (localStorage.getItem("token")) {
-    window.location.href = "index.html";
-  }
+const API_BASE = "https://your-backend-url.onrender.com"; // 🔴 CHANGE THIS
 
-  const form    = document.getElementById("loginForm");
-  const msgEl   = document.getElementById("message");
-  const loginBtn = document.getElementById("loginBtn");
+if (localStorage.getItem("token")) {
+  window.location.href = "index.html";
+}
 
-  function showMsg(text, type) {
-    msgEl.textContent = text;
-    msgEl.className   = type; // "error" or "success"
-  }
+const form = document.getElementById("loginForm");
+const msgEl = document.getElementById("message");
+const loginBtn = document.getElementById("loginBtn");
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    loginBtn.disabled = true;
-    loginBtn.textContent = "Logging in…";
-    showMsg("", "");
+function showMsg(text, type) {
+  msgEl.textContent = text;
+  msgEl.className = type;
+}
 
-    const email    = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
 
-    try {
-      const res  = await fetch("/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ email, password })
-      });
+  loginBtn.disabled = true;
+  loginBtn.textContent = "Logging in…";
 
-      const data = await res.json();
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
 
-      if (res.ok) {
-        // ── Store auth data ─────────────────────────────────────────────────
-        localStorage.setItem("token",     data.token);
-        localStorage.setItem("userName",  data.name  || "User");
-        localStorage.setItem("userEmail", data.email || "");
+  try {
+    const res = await fetch(`${API_BASE}/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email, password })
+    });
 
-        showMsg("Login successful! Redirecting…", "success");
-        setTimeout(() => { window.location.href = "index.html"; }, 600);
-      } else {
-        showMsg(data.message || "Login failed ❌", "error");
-        loginBtn.disabled = false;
-        loginBtn.textContent = "Login";
-      }
+    const data = await res.json();
 
-    } catch (err) {
-      showMsg("Server waking up... please wait ⏳", "error");
+    if (res.ok) {
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("userName", data.name || "User");
+      localStorage.setItem("userEmail", data.email || "");
+
+      showMsg("Login successful! Redirecting…", "success");
+
+      setTimeout(() => {
+        window.location.href = "index.html";
+      }, 600);
+    } else {
+      showMsg(data.message || "Login failed ❌", "error");
       loginBtn.disabled = false;
       loginBtn.textContent = "Login";
     }
-  });
+
+  } catch {
+    showMsg("Server waking up... please wait ⏳", "error");
+    loginBtn.disabled = false;
+    loginBtn.textContent = "Login";
+  }
+});
 </script>
 
 </body>

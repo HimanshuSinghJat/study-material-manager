@@ -137,30 +137,32 @@
   </div>
 </div>
 
+<!-- ONLY JS PART UPDATED (rest same) -->
 <script>
-  // ── Auth guard ──────────────────────────────────────────────────────────────
+  const API_BASE = "https://your-backend-url.onrender.com"; // 🔴 CHANGE THIS
+
   const token = localStorage.getItem("token");
   if (!token) window.location.href = "login.html";
 
-  // ── User info ───────────────────────────────────────────────────────────────
   const userName  = localStorage.getItem("userName")  || "User";
   const userEmail = localStorage.getItem("userEmail") || "";
+
   document.getElementById("avatar").textContent    = userName.charAt(0).toUpperCase();
   document.getElementById("userName").textContent  = userName;
   document.getElementById("userEmail").textContent = userEmail;
 
-  // ── Dropdown ────────────────────────────────────────────────────────────────
   function toggleMenu(e) { e.stopPropagation(); document.getElementById("dropdown").classList.toggle("open"); }
   document.addEventListener("click", () => document.getElementById("dropdown").classList.remove("open"));
-  function logout()      { localStorage.clear(); window.location.href = "login.html"; }
+
+  function logout() { localStorage.clear(); window.location.href = "login.html"; }
   function showProfile() { alert(`Name: ${userName}\nEmail: ${userEmail}`); }
 
-  // ── Panel toggles ───────────────────────────────────────────────────────────
   function showFolder() {
     document.getElementById("folderBox").style.display = "block";
     document.getElementById("uploadBox").style.display = "none";
     document.getElementById("message").textContent     = "";
   }
+
   function showUpload() {
     document.getElementById("uploadBox").style.display = "block";
     document.getElementById("folderBox").style.display = "none";
@@ -168,89 +170,132 @@
     loadFolders();
   }
 
-  // ── Helpers ─────────────────────────────────────────────────────────────────
-  function showMsg(el, text, isError) { el.textContent = text; el.className = isError ? "msg-err" : "msg-ok"; }
-  function handleUnauthorized() { alert("Session expired. Please login again."); localStorage.clear(); window.location.href = "login.html"; }
+  function showMsg(el, text, isError) {
+    el.textContent = text;
+    el.className = isError ? "msg-err" : "msg-ok";
+  }
 
-  // ── Load folders into dropdown ──────────────────────────────────────────────
+  function handleUnauthorized() {
+    alert("Session expired. Please login again.");
+    localStorage.clear();
+    window.location.href = "login.html";
+  }
+
+  // ===== LOAD FOLDERS =====
   async function loadFolders() {
     try {
-      // ✅ Relative URL — works everywhere
-      const res = await fetch("/materials", { headers: { "Authorization": token } });
-      if (res.status === 401) { handleUnauthorized(); return; }
+      const res = await fetch(`${API_BASE}/materials`, {
+        headers: { Authorization: "Bearer " + token }
+      });
+
+      if (res.status === 401) return handleUnauthorized();
 
       const data = await res.json();
 
       const folderSet = new Set();
       data.forEach(item => {
-        if (item.fileUrl === "" || item.fileUrl === null || item.fileUrl === undefined) {
-          if (item.folder) folderSet.add(item.folder);
+        if (!item.fileUrl && item.folder) {
+          folderSet.add(item.folder);
         }
       });
 
       const select = document.getElementById("folderSelect");
       select.innerHTML = '<option value="General">General</option>';
+
       folderSet.forEach(folder => {
         const opt = document.createElement("option");
         opt.value = opt.textContent = folder;
         select.appendChild(opt);
       });
-    } catch (err) { console.error("loadFolders error:", err); }
+
+    } catch (err) {
+      console.error("loadFolders error:", err);
+    }
   }
+
   loadFolders();
 
-  // ── Create folder ───────────────────────────────────────────────────────────
+  // ===== CREATE FOLDER =====
   async function createFolder() {
     const folderName = document.getElementById("folderName").value.trim();
-    const msgEl      = document.getElementById("folderMsg");
-    const btn        = document.getElementById("createFolderBtn");
-    if (!folderName) { showMsg(msgEl, "Please enter a folder name ❌", true); return; }
+    const msgEl = document.getElementById("folderMsg");
+    const btn = document.getElementById("createFolderBtn");
+
+    if (!folderName) {
+      showMsg(msgEl, "Please enter a folder name ❌", true);
+      return;
+    }
 
     btn.disabled = true;
     btn.textContent = "Creating…";
+
     try {
-      // ✅ Relative URL
-      const res  = await fetch("/create-folder", {
+      const res = await fetch(`${API_BASE}/create-folder`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": token },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token
+        },
         body: JSON.stringify({ folder: folderName })
       });
-      if (res.status === 401) { handleUnauthorized(); return; }
+
+      if (res.status === 401) return handleUnauthorized();
+
       const data = await res.json();
       showMsg(msgEl, data.message, !res.ok);
+
       if (res.ok) {
         document.getElementById("folderName").value = "";
         loadFolders();
         setTimeout(showUpload, 800);
       }
-    } catch (err) { showMsg(msgEl, "Error creating folder ❌", true); }
-    finally { btn.disabled = false; btn.textContent = "✅ Create Folder"; }
+
+    } catch {
+      showMsg(msgEl, "Error creating folder ❌", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✅ Create Folder";
+    }
   }
 
-  // ── Upload file ─────────────────────────────────────────────────────────────
+  // ===== UPLOAD =====
   document.getElementById("uploadForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+
     const msgEl = document.getElementById("message");
-    const btn   = document.getElementById("uploadBtn");
-    btn.disabled = true; btn.textContent = "Uploading…";
-    showMsg(msgEl, "", false);
+    const btn = document.getElementById("uploadBtn");
+
+    btn.disabled = true;
+    btn.textContent = "Uploading…";
 
     const formData = new FormData(e.target);
     formData.set("folder", document.getElementById("folderSelect").value || "General");
 
     try {
-      // ✅ Relative URL — no Content-Type header (browser sets multipart boundary)
-      const res  = await fetch("/upload", {
+      const res = await fetch(`${API_BASE}/upload`, {
         method: "POST",
-        headers: { "Authorization": token },
+        headers: {
+          Authorization: "Bearer " + token
+        },
         body: formData
       });
-      if (res.status === 401) { handleUnauthorized(); return; }
+
+      if (res.status === 401) return handleUnauthorized();
+
       const data = await res.json();
       showMsg(msgEl, data.message, !res.ok);
-      if (res.ok) { e.target.reset(); loadFolders(); }
-    } catch (err) { showMsg(msgEl, "Server waking up... please wait ⏳", true); }
-    finally { btn.disabled = false; btn.textContent = "⬆ Upload"; }
+
+      if (res.ok) {
+        e.target.reset();
+        loadFolders();
+      }
+
+    } catch {
+      showMsg(msgEl, "Server waking up... ⏳", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "⬆ Upload";
+    }
   });
 </script>
 </body>

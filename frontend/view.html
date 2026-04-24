@@ -175,7 +175,11 @@
   <div id="content">Loading...</div>
 </div>
 
+<!-- ONLY SCRIPT UPDATED -->
+<!-- ONLY SCRIPT UPDATED -->
 <script>
+const API_BASE = "https://your-backend-url.onrender.com"; // 🔴 CHANGE THIS
+
 const token = localStorage.getItem("token");
 if (!token) window.location.href = "login.html";
 
@@ -184,7 +188,7 @@ let allData = [];
 // ===== LOAD DATA =====
 async function loadData() {
   try {
-    const res = await fetch("/materials", {
+    const res = await fetch(`${API_BASE}/materials`, {
       headers: { Authorization: "Bearer " + token }
     });
 
@@ -265,7 +269,7 @@ function openFolder(folder) {
       </div>
 
       <div class="row-right">
-        <a class="download-btn" href="${url}" download>Download</a>
+        <a class="download-btn" href="${url}" download="${file.title}">Download</a>
         <button class="delete-btn" onclick="deleteMaterial('${file._id}', '${folder}')">Delete</button>
       </div>
     `;
@@ -278,7 +282,7 @@ function openFolder(folder) {
 async function deleteMaterial(id, folder) {
   if (!confirm("Delete file?")) return;
 
-  await fetch(`/materials/${id}`, {
+  await fetch(`${API_BASE}/materials/${id}`, {
     method: "DELETE",
     headers: { Authorization: "Bearer " + token }
   });
@@ -295,6 +299,5 @@ function logout() {
 
 loadData();
 </script>
-
 </body>
 </html>
