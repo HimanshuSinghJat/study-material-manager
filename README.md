@@ -5,9 +5,7 @@ A full-stack web application to upload, organize, and manage study materials wit
 ---
 
 ## Live Demo
-
-Frontend: https://your-app.netlify.app  
-Backend: https://your-backend.onrender.com  
+https://studymaterialmanager.netlify.app/
 
 ---
 
